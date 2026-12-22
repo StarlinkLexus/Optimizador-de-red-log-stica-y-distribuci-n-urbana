@@ -24,13 +24,21 @@ public class VentanaPrincipal extends JFrame {
     private DefaultTableModel modeloMatriz;
 
     public VentanaPrincipal() {
-        super("Optimizador de Red Logística - EDA II");
+        super("Optimizador de Red Logística");
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         setSize(1200, 760);
         setLocationRelativeTo(null);
         setLayout(new BorderLayout(8, 8));
 
         construirInterfaz();
+        
+        // Cargar el logo como ícono de la ventana
+        java.net.URL logoUrl = getClass().getResource("/Logo-Red-Logistica-Algoritmos.png");
+        if (logoUrl != null) {
+            setIconImage(new ImageIcon(logoUrl).getImage());
+        } else {
+            System.err.println("No se encontró el logo en src/main/resources");
+        }
     }
 
     private void construirInterfaz() {
