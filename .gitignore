@@ -1,0 +1,15 @@
+# Archivos compilados de Java
+*.class
+*.jar
+*.war
+*.ear
+
+# Carpetas de compilación de NetBeans (Ant y Maven)
+build/
+dist/
+target/
+nbproject/private/
+
+# Archivos de sistema operativo
+.DS_Store
+Thumbs.db
