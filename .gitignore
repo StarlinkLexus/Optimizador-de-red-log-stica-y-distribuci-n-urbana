@@ -13,3 +13,4 @@ nbproject/private/
 # Archivos de sistema operativo
 .DS_Store
 Thumbs.db
+/nbproject/
