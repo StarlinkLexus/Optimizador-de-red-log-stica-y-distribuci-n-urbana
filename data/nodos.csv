@@ -1,0 +1,9 @@
+id_nodo,nombre,tipo
+B01,Bodega_Central_Norte,bodega
+B02,Bodega_Sur,bodega
+C01,Centro_Distribucion_Centro,centro
+C02,Centro_Distribucion_Valles,centro
+P01,Punto_Entrega_La_Carolina,punto_entrega
+P02,Punto_Entrega_Cumbaya,punto_entrega
+P03,Punto_Entrega_Quitumbe,punto_entrega
+P04,Punto_Aislado_Prueba,punto_entrega

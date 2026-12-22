@@ -1,4 +1,4 @@
-package algoritmos;
+package Algoritmos;
 
 import Estructura.Grafo;
 import java.util.*;
