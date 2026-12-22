@@ -80,4 +80,30 @@ public class Grafo {
     public List<String> getListaIds() { return listaIds; }
     public Arista[][] getMatrizAdyacencia() { return matrizAdyacencia; }
     public Integer getIndiceNodo(String id) { return indiceNodos.get(id); }
+    
+    /**
+     * Genera una representación en texto de la Lista de Adyacencia (O(|V| + |E|)).
+     */
+    public String obtenerListaAdyacenciaTexto() {
+        StringBuilder sb = new StringBuilder();
+        for (String id : listaIds) {
+            sb.append(id).append(" -> ");
+            List<Arista> ady = listaAdyacencia.get(id);
+            if (ady == null || ady.isEmpty()) {
+                sb.append("(sin salidas)");
+            } else {
+                for (int i = 0; i < ady.size(); i++) {
+                    Arista a = ady.get(i);
+                    String estado = a.isActiva() ? "" : " [INACTIVA]";
+                    sb.append(String.format("%s(c:%.1f, cap:%d)%s",
+                            a.getDestino(), a.getCostoDistancia(), a.getCapacidadMax(), estado));
+                    if (i < ady.size() - 1) {
+                        sb.append(", ");
+                    }
+                }
+            }
+            sb.append("\n");
+        }
+        return sb.toString();
+    }
 }

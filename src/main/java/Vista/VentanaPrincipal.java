@@ -8,6 +8,7 @@ import java.io.IOException;
 import java.util.List;
 import java.util.Set;
 import javax.swing.*;
+import javax.swing.table.DefaultTableModel;
 import Modelo.Arista;
 
 public class VentanaPrincipal extends JFrame {
@@ -16,13 +17,16 @@ public class VentanaPrincipal extends JFrame {
     private JComboBox<String> cmbOrigen;
     private JComboBox<String> cmbDestino;
     private JTextArea txtSalida;
+    private JTextArea txtListaAdy;
+    private JTable tblMatrizAdy;
+    private DefaultTableModel modeloMatriz;
 
     public VentanaPrincipal() {
         super("Optimizador de Red Logística - EDA II");
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-        setSize(1000, 620);
+        setSize(1150, 720);
         setLocationRelativeTo(null);
-        setLayout(new BorderLayout(10, 10));
+        setLayout(new BorderLayout(8, 8));
 
         construirInterfaz();
     }
@@ -48,7 +52,7 @@ public class VentanaPrincipal extends JFrame {
 
         // Panel Derecho: Botones de Algoritmos y Consola de Resultados
         JPanel panelDerecho = new JPanel(new BorderLayout(5, 5));
-        panelDerecho.setPreferredSize(new Dimension(320, 0));
+        panelDerecho.setPreferredSize(new Dimension(340, 0));
 
         JPanel panelBotones = new JPanel(new GridLayout(4, 1, 5, 5));
         panelBotones.setBorder(BorderFactory.createTitledBorder("Módulo 1: Núcleo de Grafos"));
@@ -66,12 +70,31 @@ public class VentanaPrincipal extends JFrame {
         txtSalida = new JTextArea();
         txtSalida.setEditable(false);
         txtSalida.setFont(new Font("Monospaced", Font.PLAIN, 12));
-        JScrollPane scroll = new JScrollPane(txtSalida);
-        scroll.setBorder(BorderFactory.createTitledBorder("Resultados"));
+        JScrollPane scrollResultados = new JScrollPane(txtSalida);
+        scrollResultados.setBorder(BorderFactory.createTitledBorder("Resultados"));
 
         panelDerecho.add(panelBotones, BorderLayout.NORTH);
-        panelDerecho.add(scroll, BorderLayout.CENTER);
+        panelDerecho.add(scrollResultados, BorderLayout.CENTER);
         add(panelDerecho, BorderLayout.EAST);
+
+        // Panel Inferior: Pestañas de Estructuras (Lista y Matriz de Adyacencia)
+        JTabbedPane pestanasEstructuras = new JTabbedPane();
+        pestanasEstructuras.setPreferredSize(new Dimension(0, 210));
+
+        // Pestaña 1: Lista de Adyacencia
+        txtListaAdy = new JTextArea();
+        txtListaAdy.setEditable(false);
+        txtListaAdy.setFont(new Font("Monospaced", Font.PLAIN, 12));
+        pestanasEstructuras.addTab("Lista de Adyacencia (Principal)", new JScrollPane(txtListaAdy));
+
+        // Pestaña 2: Matriz de Adyacencia
+        modeloMatriz = new DefaultTableModel();
+        tblMatrizAdy = new JTable(modeloMatriz);
+        tblMatrizAdy.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
+        tblMatrizAdy.setFont(new Font("Monospaced", Font.PLAIN, 11));
+        pestanasEstructuras.addTab("Matriz de Adyacencia (Contraste O(|V|²))", new JScrollPane(tblMatrizAdy));
+
+        add(pestanasEstructuras, BorderLayout.SOUTH);
 
         // Eventos
         btnCargar.addActionListener(e -> cargarArchivosCSV());
@@ -97,13 +120,61 @@ public class VentanaPrincipal extends JFrame {
                 cmbDestino.setSelectedIndex(1);
             }
             panelGrafo.setGrafo(grafo);
+            actualizarVistasEstructuras();
+
             txtSalida.setText("Red cargada correctamente.\n"
                     + "Total de nodos: " + grafo.getListaIds().size() + "\n"
-                    + "Listo para ejecutar algoritmos.");
+                    + "Lista y Matriz de Adyacencia actualizadas.");
         } catch (IOException ex) {
             JOptionPane.showMessageDialog(this,
                     "Error al leer data/nodos.csv o data/aristas.csv:\n" + ex.getMessage(),
                     "Error de Carga", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    /**
+     * Actualiza las pestañas de Lista y Matriz de Adyacencia.
+     * Útil al cargar el CSV y cada vez que se cierre/reabra una arista.
+     */
+    public void actualizarVistasEstructuras() {
+        if (grafo == null) return;
+
+        // 1. Actualizar Lista de Adyacencia
+        txtListaAdy.setText(grafo.obtenerListaAdyacenciaTexto());
+
+        // 2. Actualizar Matriz de Adyacencia (JTable)
+        List<String> ids = grafo.getListaIds();
+        int n = ids.size();
+        Arista[][] matriz = grafo.getMatrizAdyacencia();
+
+        String[] columnas = new String[n + 1];
+        columnas[0] = "Origen \\ Destino";
+        for (int j = 0; j < n; j++) {
+            columnas[j + 1] = ids.get(j);
+        }
+
+        Object[][] filas = new Object[n][n + 1];
+        for (int i = 0; i < n; i++) {
+            filas[i][0] = ids.get(i);
+            for (int j = 0; j < n; j++) {
+                Arista a = matriz[i][j];
+                if (a == null) {
+                    filas[i][j + 1] = "—";
+                } else if (!a.isActiva()) {
+                    filas[i][j + 1] = "INACT";
+                } else {
+                    filas[i][j + 1] = String.format("%.1f", a.getCostoDistancia());
+                }
+            }
+        }
+
+        modeloMatriz.setDataVector(filas, columnas);
+        // Ajustar ancho de la primera columna
+        if (tblMatrizAdy.getColumnCount() > 0) {
+            tblMatrizAdy.getColumnModel().getColumn(0).setPreferredWidth(110);
+            for (int j = 1; j < tblMatrizAdy.getColumnCount(); j++) {
+                tblMatrizAdy.getColumnModel().getColumn(j).setPreferredWidth(65);
+            }
         }
     }
 
@@ -140,7 +211,7 @@ public class VentanaPrincipal extends JFrame {
 
     private void ejecutarMST() {
         if (!verificarGrafoCargado()) return;
-            MST.ResultadoMST res = MST.calcularKruskal(grafo);
+        MST.ResultadoMST res = MST.calcularKruskal(grafo);
         panelGrafo.resaltarMST(res.aristasMST);
 
         StringBuilder sb = new StringBuilder();
