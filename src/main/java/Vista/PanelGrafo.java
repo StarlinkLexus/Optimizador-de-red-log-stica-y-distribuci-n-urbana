@@ -54,6 +54,16 @@ public class PanelGrafo extends JPanel {
         repaint();
     }
 
+    public void resaltarAristas(List<Arista> aristas) {
+        limpiarResaltado();
+        if (aristas != null) {
+            for (Arista a : aristas) {
+                aristasResaltadas.add(a.getOrigen() + "->" + a.getDestino());
+            }
+        }
+        repaint();
+    }
+    
     private void calcularPosiciones() {
         posiciones.clear();
         if (grafo == null || grafo.getListaIds().isEmpty()) return;
@@ -73,27 +83,41 @@ public class PanelGrafo extends JPanel {
     }
 
     /**
-     * Dibuja una línea dirigida desde p1 hasta el borde del nodo en p2, con punta de flecha.
+     * Dibuja una arista dirigida (recta o curva si existe la arista inversa) con punta de flecha y etiqueta.
      */
-    private void dibujarFlecha(Graphics2D g2, Point p1, Point p2, boolean activa, boolean resaltada) {
+    private void dibujarAristaDirigida(Graphics2D g2, Point p1, Point p2, Arista a, boolean resaltada, boolean tieneInversa) {
         double dx = p2.x - p1.x;
         double dy = p2.y - p1.y;
         double dist = Math.hypot(dx, dy);
         if (dist == 0) return;
 
+        // Vector unitario y vector perpendicular (para curvar si es bidireccional)
         double ux = dx / dist;
         double uy = dy / dist;
+        double nx = -uy;
+        double ny = ux;
 
-        // Puntos recortados al borde de los círculos
-        int x1 = (int) (p1.x + ux * RADIO_NODO);
-        int y1 = (int) (p1.y + uy * RADIO_NODO);
-        int x2 = (int) (p2.x - ux * RADIO_NODO);
-        int y2 = (int) (p2.y - uy * RADIO_NODO);
+        double curvatura = tieneInversa ? 26.0 : 0.0;
+
+        // Punto de control en el medio, desplazado perpendicularmente
+        double cx = (p1.x + p2.x) / 2.0 + nx * curvatura;
+        double cy = (p1.y + p2.y) / 2.0 + ny * curvatura;
+
+        // Recortar inicio y fin al borde de los círculos
+        double dx1 = cx - p1.x, dy1 = cy - p1.y;
+        double d1 = Math.hypot(dx1, dy1);
+        double x1 = p1.x + (dx1 / d1) * RADIO_NODO;
+        double y1 = p1.y + (dy1 / d1) * RADIO_NODO;
+
+        double dx2 = p2.x - cx, dy2 = p2.y - cy;
+        double d2 = Math.hypot(dx2, dy2);
+        double x2 = p2.x - (dx2 / d2) * RADIO_NODO;
+        double y2 = p2.y - (dy2 / d2) * RADIO_NODO;
 
         // Estilo de línea
-        if (!activa) {
+        if (!a.isActiva()) {
             g2.setColor(new Color(220, 53, 69)); // Rojo punteado (inactiva)
-            g2.setStroke(new BasicStroke(1.5f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_BEVEL, 0, new float[]{6}, 0));
+            g2.setStroke(new BasicStroke(2.0f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_BEVEL, 0, new float[]{6}, 0));
         } else if (resaltada) {
             g2.setColor(new Color(40, 167, 69)); // Verde resaltado
             g2.setStroke(new BasicStroke(3.2f));
@@ -102,10 +126,12 @@ public class PanelGrafo extends JPanel {
             g2.setStroke(new BasicStroke(1.5f));
         }
 
-        g2.drawLine(x1, y1, x2, y2);
+        // Dibujar curva o recta
+        java.awt.geom.QuadCurve2D q = new java.awt.geom.QuadCurve2D.Double(x1, y1, cx, cy, x2, y2);
+        g2.draw(q);
 
-        // Punta de flecha (triángulo relleno)
-        double angulo = Math.atan2(dy, dx);
+        // Punta de flecha usando el ángulo tangente al llegar al destino
+        double angulo = Math.atan2(dy2, dx2);
         int largoFlecha = resaltada ? 12 : 9;
         double apertura = Math.toRadians(28);
 
@@ -115,10 +141,26 @@ public class PanelGrafo extends JPanel {
         int fy2 = (int) (y2 - largoFlecha * Math.sin(angulo + apertura));
 
         g2.setStroke(new BasicStroke(1.0f));
-        Polygon punta = new Polygon(new int[]{x2, fx1, fx2}, new int[]{y2, fy1, fy2}, 3);
+        Polygon punta = new Polygon(new int[]{(int) x2, fx1, fx2}, new int[]{(int) y2, fy1, fy2}, 3);
         g2.fillPolygon(punta);
+
+        // Etiqueta de costo en el vértice de la curva (t = 0.5)
+        double lx = 0.25 * x1 + 0.5 * cx + 0.25 * x2;
+        double ly = 0.25 * y1 + 0.5 * cy + 0.25 * y2;
+        g2.setFont(new Font("SansSerif", Font.BOLD, 10));
+        g2.setColor(resaltada ? new Color(25, 110, 45) : (!a.isActiva() ? new Color(180, 40, 50) : Color.DARK_GRAY));
+        g2.drawString(String.format("%.1f", a.getCostoDistancia()), (int) lx + 2, (int) ly - 2);
     }
 
+    private boolean existeAristaInversa(String origen, String destino) {
+        for (Arista a : grafo.getAdyacentes(destino)) {
+            if (a.getDestino().equals(origen)) {
+                return true;
+            }
+        }
+        return false;
+    }
+    
     @Override
     protected void paintComponent(Graphics g) {
         super.paintComponent(g);
@@ -135,7 +177,7 @@ public class PanelGrafo extends JPanel {
         Graphics2D g2 = (Graphics2D) g;
         g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
 
-        // 1. Dibujar aristas dirigidas (con flechas)
+        // 1. Dibujar aristas dirigidas (curvadas si existe la arista inversa)
         for (String idOrigen : grafo.getListaIds()) {
             Point p1 = posiciones.get(idOrigen);
             for (Arista a : grafo.getAdyacentes(idOrigen)) {
@@ -143,14 +185,8 @@ public class PanelGrafo extends JPanel {
                 if (p1 == null || p2 == null) continue;
 
                 boolean resaltada = aristasResaltadas.contains(a.getOrigen() + "->" + a.getDestino());
-                dibujarFlecha(g2, p1, p2, a.isActiva(), resaltada);
-
-                // Etiqueta de costo ligeramente desplazada para mejor lectura
-                int mx = (p1.x + p2.x) / 2;
-                int my = (p1.y + p2.y) / 2;
-                g2.setFont(new Font("SansSerif", Font.PLAIN, 10));
-                g2.setColor(resaltada ? new Color(25, 110, 45) : (!a.isActiva() ? new Color(180, 40, 50) : Color.DARK_GRAY));
-                g2.drawString(String.format("%.1f", a.getCostoDistancia()), mx + 4, my - 4);
+                boolean tieneInversa = existeAristaInversa(a.getOrigen(), a.getDestino());
+                dibujarAristaDirigida(g2, p1, p2, a, resaltada, tieneInversa);
             }
         }
 
